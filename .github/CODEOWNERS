@@ -1,0 +1,6 @@
+# Protect critical files - requires approval from terraform-modules-maintainers team
+/.github/workflows/ @Rivia-AI/terraform-modules-maintainers
+/.checkov.yml @Rivia-AI/terraform-modules-maintainers
+/.gitignore @Rivia-AI/terraform-modules-maintainers
+/LICENSE @Rivia-AI/terraform-modules-maintainers
+

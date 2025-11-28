@@ -1,0 +1,111 @@
+name: Terraform Validation and Security Scan
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - '*.tf'
+      - '*.tfvars'
+      - '.checkov.yml'
+
+jobs:
+  terraform-validation:
+    name: Terraform Validation
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.6.0"
+
+      - name: Terraform Format Check
+        id: fmt
+        run: terraform fmt -check -recursive
+        continue-on-error: false
+
+      - name: Terraform Init
+        run: terraform init -backend=false
+
+      - name: Terraform Validate
+        run: terraform validate
+        continue-on-error: false
+
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Run TFLint
+        run: tflint --init && tflint
+        continue-on-error: true
+
+  checkov:
+    name: Run Checkov (Informational)
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Checkov
+        run: |
+          pip install checkov
+
+      - name: Run Checkov (Informational Mode)
+        run: |
+          checkov -d . --framework terraform --framework cis_gcp --soft-fail --compact
+        continue-on-error: true
+
+      - name: Checkov Results Summary
+        if: always()
+        run: |
+          echo "## Checkov Scan Results" >> $GITHUB_STEP_SUMMARY
+          echo "Checkov scan completed in informational mode." >> $GITHUB_STEP_SUMMARY
+          echo "Review the output above for any security findings." >> $GITHUB_STEP_SUMMARY
+
+  terraform-docs:
+    name: Terraform Docs Verification
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install terraform-docs
+        run: |
+          TERRAFORM_DOCS_VERSION="0.16.0"
+          curl -sSLo terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/download/v${TERRAFORM_DOCS_VERSION}/terraform-docs-v${TERRAFORM_DOCS_VERSION}-linux-amd64.tar.gz
+          tar -xzf terraform-docs.tar.gz
+          chmod +x terraform-docs
+          sudo mv terraform-docs /usr/local/bin/
+
+      - name: Generate documentation
+        run: |
+          terraform-docs markdown table --output-file README.md --output-mode inject .
+
+      - name: Verify README.md is up to date
+        run: |
+          if [ -n "$(git status --porcelain README.md)" ]; then
+            echo "::error::README.md is out of date. Please run 'terraform-docs markdown table --output-file README.md --output-mode inject .' to update it."
+            git diff README.md
+            exit 1
+          fi
+          echo "✅ README.md documentation is up to date"
+

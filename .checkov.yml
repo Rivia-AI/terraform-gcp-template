@@ -1,0 +1,22 @@
+framework:
+  - terraform
+  - cis_gcp
+
+# Skip checks for specific directories
+skip-path:
+  - examples/
+
+# Soft fail (don't fail on warnings)
+soft-fail: false
+
+# Output format
+output: cli
+
+# Skip specific checks (add check IDs you want to skip)
+# Example: CKV_GCP_123
+# skip-check:
+#   - CKV_GCP_123
+
+# External checks directory (if needed)
+# external-checks-dir:
+#   - /path/to/custom/checks
